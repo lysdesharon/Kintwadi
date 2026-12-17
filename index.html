@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kintwadi</title>
+<meta name="claude:search" content="Kintwadi est une application mobile de tontine en vert et blanc. On y ouvre une tontine, on ajoute les membres, on suit les cotisations payées par Mobile Money, l'ordre des bénéficiaires et le compte à rebours de chaque tour. L'application retient 3 % du gain. Petites illustrations de personnages avec bulles de texte. Proche d'une appli d'épargne collective ou de cagnotte rotative.">
+<meta name="theme-color" content="#0E7C4A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Palette : vert profond + blanc. Une seule couleur d'accent, pas de dégradés. Mise en page : colonne mobile 480px, navigation basse. */
+:root{--primary:#0E7C4A;--primary-d:#0A5C37;--accent:#0E7C4A;--green-soft:#E7F3EC;--bg:#F5F8F6;--bg2:#E9EFEB;--card:#FFFFFF;--ink:#13241C;--muted:#5B6B62;--line:#E0E8E2;--warn:#A8620A;--bad:#B3392B;--sand:#EADFC4;--f-display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;--f-body:'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--primary:#1B8A5A;--accent:#55C993;--green-soft:#16291F;--bg:#0D1511;--bg2:#09100D;--card:#15201A;--ink:#E8F0EB;--muted:#9CAFA4;--line:#25352C;--warn:#E0A04A;--bad:#E57A6C;--sand:#3A3626;color-scheme:dark}}
+:root[data-theme="dark"]{--primary:#1B8A5A;--accent:#55C993;--green-soft:#16291F;--bg:#0D1511;--bg2:#09100D;--card:#15201A;--ink:#E8F0EB;--muted:#9CAFA4;--line:#25352C;--warn:#E0A04A;--bad:#E57A6C;--sand:#3A3626;color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box}*{margin:0}
+html,body{height:100%}
+body{font:500 15px/1.45 var(--f-body);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="shell"><div id="app"></div></div>
+<div id="sheet"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<style>
+.shell{max-width:480px;margin:0 auto;min-height:100%;background:var(--bg);position:relative}
+@media(min-width:520px){body{background:var(--bg2)}.shell{border-left:1px solid var(--line);border-right:1px solid var(--line)}}
+.screen{padding:calc(14px + env(safe-area-inset-top)) 18px calc(100px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:var(--f-display);letter-spacing:-.01em;line-height:1.15;font-weight:700}
+h1{font-size:28px}h2{font-size:21px}h3{font-size:16.5px}
+.muted{color:var(--muted)}.small{font-size:13px}.fine{font-size:12.5px;color:var(--muted)}
+.row{display:flex;align-items:center;gap:12px}.between{justify-content:space-between}.grow{flex:1;min-width:0}
+.stack{display:flex;flex-direction:column;gap:14px}.stack-s{display:flex;flex-direction:column;gap:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.btn{font-weight:700;font-size:15px;border:0;border-radius:14px;padding:13px 18px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;text-align:center}
+.btn.primary{background:var(--primary);color:#fff}
+.btn.ghost{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
+.btn.text{background:none;color:var(--accent);min-height:44px}
+.btn.block{width:100%}
+.btn.sm{min-height:38px;padding:8px 14px;font-size:13.5px;border-radius:11px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.warn-t{color:var(--bad)}
+.icon{width:42px;height:42px;border-radius:12px;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;cursor:pointer;flex:none}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+svg.i{flex:none;display:block}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.brand{display:flex;align-items:center;gap:10px;font:700 20px var(--f-display);letter-spacing:-.01em}
+.avatar{width:40px;height:40px;border-radius:50%;background:var(--green-soft);color:var(--accent);display:grid;place-items:center;font:800 13.5px var(--f-body);flex:none;border:0}
+.avatar.lg{width:52px;height:52px;font-size:16px}
+button.avatar{cursor:pointer}
+/* intro */
+.intro{min-height:calc(100vh - 28px);display:flex;flex-direction:column;gap:20px}
+.intro .brand{margin-bottom:4px}
+.intro-body{display:flex;flex-direction:column;gap:10px}
+.intro-body p{color:var(--muted);font-size:16px}
+.dots{display:flex;gap:6px}.dots i{width:8px;height:8px;border-radius:99px;background:var(--line)}.dots i.on{width:26px;background:var(--primary)}
+.intro-actions{margin-top:auto;display:flex;flex-direction:column;gap:4px;padding-bottom:12px}
+/* scene */
+.scene{background:var(--green-soft);border-radius:24px;padding:18px 14px 0;overflow:hidden;position:relative}
+.scene svg{display:block;width:100%;height:auto;max-height:210px}
+.scene .deco{fill:var(--card);opacity:.75}
+.bubble{position:relative;width:max-content;max-width:86%;margin:0 auto 14px;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:10px 14px;font-weight:700;font-size:14px;text-align:center}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-8px;width:14px;height:14px;background:var(--card);border-right:1.5px solid var(--line);border-bottom:1.5px solid var(--line);transform:translateX(-50%) rotate(45deg)}
+.scene.sm{padding-top:12px}.scene.sm svg{max-height:150px}
+/* forms */
+.field{display:flex;flex-direction:column;gap:6px}
+.lbl{font-weight:700;font-size:13.5px}
+.input{width:100%;background:var(--card);border:1.5px solid var(--line);border-radius:13px;padding:13px 14px;min-height:50px;font-weight:600}
+.input:focus{border-color:var(--accent);outline:none}
+.phone{display:flex;align-items:stretch;background:var(--card);border:1.5px solid var(--line);border-radius:13px;overflow:hidden}
+.phone:focus-within{border-color:var(--accent)}
+.phone span{padding:0 12px;display:grid;place-items:center;background:var(--green-soft);color:var(--accent);font-weight:800;font-size:14px}
+.phone input{border:0;background:transparent;padding:13px 12px;min-height:50px;flex:1;min-width:0;font-weight:600}
+.phone input:focus{outline:none}
+.suffix{position:relative}.suffix .input{padding-right:70px}.suffix b{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--muted)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--green-soft);border-radius:13px;padding:4px;gap:4px}
+.seg button{border:0;background:transparent;border-radius:10px;padding:10px 4px;font-weight:700;font-size:13.5px;color:var(--muted);cursor:pointer;min-height:42px}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1.5px solid var(--line);background:transparent;border-radius:99px;padding:7px 12px;font-weight:700;font-size:13px;cursor:pointer}
+/* home */
+.sum{background:var(--primary);color:#fff;border-radius:22px;padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.sum span{display:block;font-size:13px;opacity:.85}.sum b{display:block;font:700 21px var(--f-display);margin-top:4px;font-variant-numeric:tabular-nums}.sum small{display:block;font-size:12.5px;opacity:.85;margin-top:2px}
+.sec{display:flex;align-items:center;justify-content:space-between;margin:26px 0 12px}
+.tcard{display:block;width:100%;text-align:left;cursor:pointer;margin-bottom:12px}
+.tcard .tn{font:700 17px var(--f-display)}
+.bar{height:8px;background:var(--green-soft);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--primary);border-radius:99px;min-width:0}
+.meta{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--muted);margin-top:10px;font-variant-numeric:tabular-nums}
+.meta b{color:var(--ink)}
+/* nav */
+.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding:6px 10px calc(6px + env(safe-area-inset-bottom));z-index:20}
+.nav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0;font-weight:700;font-size:12px;color:var(--muted);cursor:pointer;border-radius:12px}
+.nav button.on{color:var(--accent)}
+/* detail */
+.bar-top{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.bar-top .t{min-width:0}.bar-top h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero .benef{display:flex;align-items:center;gap:12px;margin:12px 0}
+.hero .amt{font:700 26px var(--f-display);font-variant-numeric:tabular-nums}
+.cd{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.cd div{background:var(--green-soft);border-radius:13px;padding:10px 4px;text-align:center}
+.cd b{display:block;font:700 22px var(--f-display);font-variant-numeric:tabular-nums}.cd span{font-size:11.5px;color:var(--muted);font-weight:700}
+.mrow{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.mrow:first-child{border-top:0}
+.mn{font-weight:700}.you{color:var(--muted);font-weight:600}
+.st{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:600}.st.ok{color:var(--accent)}.st.wait{color:var(--muted)}
+ul{list-style:none;padding:0}
+.ord{width:32px;height:32px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-weight:800;font-size:13px;flex:none;font-variant-numeric:tabular-nums}
+.orow{display:flex;align-items:center;gap:12px;padding:12px 0 12px 10px;border-top:1px solid var(--line);border-left:3px solid transparent}
+.orow:first-child{border-top:0}
+.orow.cur{border-left-color:var(--primary);background:var(--green-soft);margin:0 -16px;padding-left:23px;padding-right:16px}
+.orow.cur .ord{background:var(--primary);border-color:var(--primary);color:#fff}
+.orow.done .ord{background:var(--green-soft);border-color:transparent;color:var(--accent)}
+.mini{display:flex;gap:6px}.mini .icon{width:36px;height:36px;border-radius:10px}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}.kv:first-child{border-top:0}.kv span:first-child{color:var(--muted)}.kv b{text-align:right}
+.kv.tot{font-size:16px}
+.note{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--muted)}
+.warnbox{border-left:3px solid var(--warn);padding:2px 0 2px 12px;font-size:13.5px}
+.sticky{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;padding:12px 18px calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);z-index:15;display:flex;gap:10px}
+.steps{display:flex;gap:6px;margin:4px 0 20px}.steps i{flex:1;height:5px;border-radius:9px;background:var(--line)}.steps i.on{background:var(--primary)}
+.evt{display:flex;gap:12px;padding:13px 0;border-top:1px solid var(--line)}.evt:first-child{border-top:0}
+.evt .ei{width:36px;height:36px;border-radius:11px;background:var(--green-soft);color:var(--accent);display:grid;place-items:center;flex:none}
+.how{counter-reset:s}.how li{display:flex;gap:12px;padding:10px 0}.how li::before{counter-increment:s;content:counter(s);width:26px;height:26px;border-radius:50%;background:var(--green-soft);color:var(--accent);display:grid;place-items:center;font-weight:800;font-size:13px;flex:none}
+/* sheet */
+#sheet.ov{position:fixed;inset:0;background:rgba(8,18,13,.5);display:flex;align-items:flex-end;justify-content:center;z-index:50}
+.sh{background:var(--card);width:100%;max-width:480px;border-radius:24px 24px 0 0;padding:20px 20px calc(22px + env(safe-area-inset-bottom));max-height:92%;overflow:auto;animation:up .22s ease-out;display:flex;flex-direction:column;gap:14px}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.sh-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sh-amt{font:700 34px var(--f-display);font-variant-numeric:tabular-nums}
+.ops{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.op{border:1.5px solid var(--line);border-radius:13px;padding:12px;font-weight:700;font-size:13.5px;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:50px}
+.op input{accent-color:var(--primary);width:18px;height:18px}
+.op.on{border-color:var(--primary);background:var(--green-soft)}
+.spin{width:44px;height:44px;border-radius:50%;border:4px solid var(--green-soft);border-top-color:var(--primary);animation:rot .9s linear infinite;margin:10px auto}
+@keyframes rot{to{transform:rotate(360deg)}}
+.center{text-align:center}
+#toast{position:fixed;left:50%;bottom:92px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:12px;font-weight:700;font-size:14px;opacity:0;pointer-events:none;transition:.2s;z-index:80;max-width:86%;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+
+<script>
+(() => {
+'use strict';
+
+/* ============ Configuration ============
+   Clés PUBLIQUES uniquement (jamais de clé secrète ici : elles restent sur le serveur).
+   Tant que ces valeurs sont vides, l'application tourne en mode démonstration :
+   les données restent sur l'appareil et les paiements Mobile Money sont simulés. */
+const CONFIG = {
+  supabaseUrl: '',
+  supabaseAnonKey: '',
+  momoApiBase: '',
+  feeRate: 0.03,
+  country: '+242'
+};
+const FEE = CONFIG.feeRate;
+const LIVE = !!(CONFIG.supabaseUrl && CONFIG.momoApiBase);
+
+const DAY = 864e5;
+const OPS = { mtn: 'MTN Mobile Money', airtel: 'Airtel Money' };
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3);
+const refCode = () => 'KW' + Math.random().toString(36).slice(2, 10).toUpperCase();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const pad = n => String(n).padStart(2, '0');
+
+/* ============ Stockage (adaptateur local, remplaçable par Supabase) ============ */
+const KEY = 'kintwadi.v1';
+let db = null;
+const fresh = () => ({ user: null, tontines: [], log: [], offset: 0, intro: false });
+function loadLocal() { try { const r = localStorage.getItem(KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
+const now = () => Date.now() + (db ? db.offset : 0);
+
+/* ============ Paiements (adaptateur Mobile Money) ============
+   Ici : simulation. Au branchement, ces deux fonctions appellent des fonctions serveur
+   qui parlent à MTN MoMo / Airtel Money avec les clés secrètes. */
+const Payments = {
+  async collect(p) { await sleep(2200); return { ok: true, ref: p.ref }; },
+  async payout(p) { await sleep(1600); return { ok: true, ref: p.ref }; }
+};
+
+/* ============ Formats ============ */
+const nf = new Intl.NumberFormat('fr-FR');
+const money = n => nf.format(Math.round(n)).replace(/[\u202f\u00a0]/g, '\u00a0') + '\u00a0FCFA';
+const dShort = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+const dLong = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+const dHour = t => new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const freqLabel = f => f === 7 ? 'Chaque semaine' : f === 15 ? 'Tous les 15 jours' : f === 30 ? 'Chaque mois' : `Tous les ${f} jours`;
+const freqShort = f => f === 7 ? 'par semaine' : f === 15 ? 'tous les 15 jours' : f === 30 ? 'par mois' : `tous les ${f} jours`;
+const ini = n => n.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+const fp = p => { const d = String(p).replace(/\D/g, ''); return CONFIG.country + ' ' + (d.length === 9 ? d.replace(/(\d{2})(\d{3})(\d{2})(\d{2})/, '$1 $2 $3 $4') : d); };
+const digits = v => String(v || '').replace(/\D/g, '');
+const parseAmount = v => parseInt(digits(v), 10) || 0;
+
+/* ============ Icônes ============ */
+const IC = {
+  home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+  list: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.5c2.5 0 4.5 1.5 4.5 4.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  'check-circle': '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  'chev-r': '<path d="M9 6l6 6-6 6"/>',
+  'chev-l': '<path d="M15 6l-6 6 6 6"/>',
+  up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+  shuffle: '<path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4"/><path d="M19 5l2 2-2 2M19 15l2 2-2 2"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/>',
+  wallet: '<path d="M4 7h14a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2V7z"/><path d="M4 7l2-3h10"/><circle cx="16" cy="13.5" r="1.2"/>',
+  calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
+  gift: '<rect x="4" y="10" width="16" height="10" rx="1.5"/><path d="M3 7h18v3H3zM12 7v13M12 7C10 3.5 7 4 8 6.2M12 7c2-3.5 5-3 4-.8"/>',
+  bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20.5a2 2 0 004 0"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>'
+};
+const ic = (n, s = 20) => `<svg class="i" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
+const logo = s => `<svg width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="13" fill="#0E7C4A"/><circle cx="19" cy="24" r="9.5" fill="none" stroke="#fff" stroke-width="3.2"/><circle cx="29" cy="24" r="9.5" fill="none" stroke="#fff" stroke-width="3.2"/></svg>`;
+
+/* ============ Illustrations : petits personnages ============ */
+const F = {
+  ama: { skin: '#7A4A2E', shirt: '#0E7C4A', hair: 'gele', hc: '#FFFFFF', hc2: '#0A5C37' },
+  jo: { skin: '#5B3622', shirt: '#EADFC4', hair: 'short', hc: '#17201B' },
+  nz: { skin: '#94603F', shirt: '#0A5C37', hair: 'afro', hc: '#17201B' },
+  mar: { skin: '#6B4129', shirt: '#FFFFFF', hair: 'gele', hc: '#0E7C4A', hc2: '#FFFFFF' }
+};
+const PROPS = {
+  phone: '<g transform="translate(12 56) rotate(-10)"><rect width="17" height="30" rx="3.5" fill="#17201B"/><rect x="2" y="3" width="13" height="21" rx="2" fill="#E7F3EC"/><path d="M5.5 14.5l3 3 5-6.5" stroke="#0E7C4A" stroke-width="1.8" fill="none" stroke-linecap="round"/></g>',
+  cash: '<g transform="translate(-40 62) rotate(8)"><rect width="32" height="18" rx="3" fill="#CFE8D8" stroke="#0E7C4A" stroke-width="1.5"/><circle cx="16" cy="9" r="4.2" fill="none" stroke="#0E7C4A" stroke-width="1.5"/></g>'
+};
+function fig(f, x, y, prop) {
+  const back = f.hair === 'afro' ? `<circle cx="0" cy="-6" r="25" fill="${f.hc}"/>` : '';
+  const top = f.hair === 'short'
+    ? `<path d="M-20 -2C-23 -27 23 -27 20 -2C14 -13 -14 -13 -20 -2Z" fill="${f.hc}"/>`
+    : f.hair === 'gele'
+      ? `<path d="M-22 -3C-27 -28 -7 -35 7 -30C23 -27 27 -12 22 -3C14 -15 -12 -15 -22 -3Z" fill="${f.hc}" stroke="rgba(0,0,0,.14)" stroke-width="1.2"/><circle cx="15" cy="-30" r="7" fill="${f.hc}" stroke="rgba(0,0,0,.14)" stroke-width="1.2"/><path d="M-19 -9C-8 -18 8 -18 19 -9" stroke="${f.hc2}" stroke-width="2.4" fill="none" opacity=".55"/>`
+      : '';
+  return `<g transform="translate(${x} ${y})">${back}<path d="M-33 100C-33 44 -17 30 0 30C17 30 33 44 33 100Z" fill="${f.shirt}" stroke="rgba(0,0,0,.14)" stroke-width="1.2"/><rect x="-6" y="14" width="12" height="20" rx="5" fill="${f.skin}"/><circle r="20" fill="${f.skin}"/>${top}<circle cx="-7" cy="2" r="1.9" fill="#17201B"/><circle cx="7" cy="2" r="1.9" fill="#17201B"/><path d="M-6 10Q0 15.5 6 10" stroke="#17201B" stroke-width="1.8" stroke-linecap="round" fill="none"/>${prop ? PROPS[prop] : ''}</g>`;
+}
+function scene(names, bubble, o = {}) {
+  const xs = names.length === 1 ? [150] : names.length === 2 ? [105, 195] : [72, 150, 228];
+  const figs = names.map((n, i) => fig(F[n], xs[i], 52, (o.props || [])[i])).join('');
+  return `<div class="scene${o.sm ? ' sm' : ''}"><div class="bubble">${esc(bubble)}</div><svg viewBox="0 0 300 152" role="img" aria-label="Illustration : ${esc(bubble)}"><circle class="deco" cx="150" cy="130" r="96"/>${figs}</svg></div>`;
+}
+
+/* ============ Logique tontine ============ */
+const nOf = t => t.members.length;
+const mem = (t, id) => t.members.find(m => m.id === id);
+const rStart = (t, r) => t.startAt + r * t.freq * DAY;
+const rEnd = (t, r) => t.startAt + (r + 1) * t.freq * DAY;
+const paidMap = (t, r = t.round) => t.payments[r] || {};
+const paidCount = (t, r = t.round) => Object.keys(paidMap(t, r)).length;
+const feeOf = g => Math.round(g * FEE);
+const fullPot = t => t.amount * nOf(t);
+const netPot = t => fullPot(t) - feeOf(fullPot(t));
+const benef = t => mem(t, t.order[t.round]);
+const isAdmin = t => t.adminId === db.user.id;
+const byId = id => db.tontines.find(t => t.id === id);
+function phase(t) {
+  if (t.status === 'draft') return 'draft';
+  if (t.status === 'done') return 'done';
+  if (now() < t.startAt) return 'pending';
+  return now() >= rEnd(t, t.round) ? 'ended' : 'running';
+}
+function addLog(tid, text, type = 'info', at = now()) {
+  db.log.unshift({ id: uid(), at, tid, text, type });
+  db.log = db.log.slice(0, 300);
+}
+function recordPayment(t, mid, info) {
+  const r = t.round;
+  (t.payments[r] = t.payments[r] || {})[mid] = { at: now(), ...info };
+  addLog(t.id, `${mem(t, mid).name} a cotisé ${money(t.amount)} (tour ${r + 1}) · ${t.name}`, 'pay');
+  save();
+}
+const busy = new Set();
+async function payout(t, o = {}) {
+  if (busy.has(t.id)) return null;
+  busy.add(t.id);
+  try {
+    const r = t.round, b = benef(t), g = paidCount(t, r) * t.amount, fee = feeOf(g), net = g - fee;
+    const res = await Payments.payout({ amount: net, phone: o.phone || b.phone, operator: o.op || 'mtn', ref: refCode() });
+    if (!res.ok) throw new Error('payout');
+    t.payouts.push({ round: r, memberId: b.id, gross: g, fee, net, at: now(), ref: res.ref, missing: nOf(t) - paidCount(t, r), auto: !!o.auto });
+    t.round = r + 1;
+    if (t.round >= t.order.length) t.status = 'done';
+    addLog(t.id, `${b.name} a reçu ${money(net)} (tour ${r + 1}) · ${t.name}`, 'payout');
+    save();
+    return { b, net, fee, g, ref: res.ref };
+  } finally { busy.delete(t.id); }
+}
+function stats() {
+  let due = 0, next = null;
+  for (const t of db.tontines) {
+    if (t.status !== 'active') continue;
+    if (!mem(t, db.user.id)) continue;
+    if (phase(t) !== 'pending' && !paidMap(t)[db.user.id]) due += t.amount;
+    const p = t.order.indexOf(db.user.id);
+    if (p >= t.round) { const at = rEnd(t, p); if (!next || at < next.at) next = { at, net: netPot(t) }; }
+  }
+  return { due, next };
+}
+
+/* ============ État de l'interface ============ */
+const ui = { view: 'intro', slide: 0, tid: null, tab: 'tour', c: null, dm: { name: '', phone: '' }, su: { name: '', phone: '' }, sd: '', sheet: null };
+
+/* ============ Compte à rebours ============ */
+function parts(ms) {
+  ms = Math.max(0, ms);
+  return { d: Math.floor(ms / DAY), h: Math.floor(ms % DAY / 36e5), m: Math.floor(ms % 36e5 / 6e4), s: Math.floor(ms % 6e4 / 1e3) };
+}
+function cdShort(ms) {
+  if (ms <= 0) return 'Terminé';
+  const p = parts(ms);
+  return p.d > 0 ? `${p.d} j ${pad(p.h)} h` : `${pad(p.h)} h ${pad(p.m)} min`;
+}
+function boxes(end) {
+  const p = parts(end - now());
+  return `<div class="cd" data-cdbox="${end}" role="timer"><div><b data-u="d">${pad(p.d)}</b><span>jours</span></div><div><b data-u="h">${pad(p.h)}</b><span>heures</span></div><div><b data-u="m">${pad(p.m)}</b><span>min</span></div><div><b data-u="s">${pad(p.s)}</b><span>sec</span></div></div>`;
+}
+let lastKey = '';
+function tick() {
+  if (!db) return;
+  document.querySelectorAll('[data-cd]').forEach(el => { el.textContent = cdShort(+el.dataset.cd - now()); });
+  document.querySelectorAll('[data-cdbox]').forEach(el => {
+    const p = parts(+el.dataset.cdbox - now());
+    for (const k of ['d', 'h', 'm', 's']) { const n = el.querySelector(`[data-u="${k}"]`); if (n) n.textContent = pad(p[k]); }
+  });
+  const key = db.tontines.map(t => t.id + phase(t) + t.round).join();
+  for (const t of db.tontines) {
+    if (phase(t) === 'ended' && paidCount(t) === nOf(t) && !busy.has(t.id) && !(ui.sheet && ui.sheet.type === 'payout' && ui.sheet.tid === t.id)) {
+      payout(t, { auto: true }).then(res => { if (res) { toast(`${res.b.name} reçoit ${money(res.net)}`); render(); } }).catch(() => {});
+    }
+  }
+  if (key !== lastKey) { lastKey = key; if (ui.view !== 'intro' && ui.view !== 'signup' && ui.view !== 'create') render(); }
+}
+
+/* ============ Vues ============ */
+const SLIDES = [
+  { t: 'Ensemble, on avance plus vite', p: 'Ouvrez une tontine avec vos proches. Vous choisissez la cotisation et le rythme, Kintwadi tient les comptes.', names: ['ama', 'jo', 'nz'], bubble: 'On cotise 10 000 chacun !', props: [null, 'cash', null] },
+  { t: 'Chaque tour a son bénéficiaire', p: 'L\u2019ordre de passage est connu de tous dès le départ. À chaque tour, un membre reçoit la cagnotte.', names: ['mar', 'jo'], bubble: 'Ce tour-ci, c\u2019est moi !', props: [null, null] },
+  { t: 'Cotisez par Mobile Money', p: 'Chacun paie depuis son téléphone. Le compte à rebours se termine, le versement part. Kintwadi retient 3 % du gain, rien d\u2019autre.', names: ['nz'], bubble: 'Reçu, merci à tous !', props: ['phone'] }
+];
+function vIntro() {
+  const s = SLIDES[ui.slide], last = ui.slide === SLIDES.length - 1;
+  return `<section class="intro"><div class="brand">${logo(36)}<span>Kintwadi</span></div>
+  ${scene(s.names, s.bubble, { props: s.props })}
+  <div class="intro-body"><h1>${esc(s.t)}</h1><p>${esc(s.p)}</p></div>
+  <div class="dots">${SLIDES.map((_, i) => `<i class="${i === ui.slide ? 'on' : ''}"></i>`).join('')}</div>
+  <div class="intro-actions"><button class="btn primary block" data-act="intro-next">${last ? 'Commencer' : 'Continuer'}</button>${last ? '' : '<button class="btn text" data-act="intro-skip">Passer</button>'}</div></section>`;
+}
+function vSignup() {
+  return `<section class="stack" style="gap:20px"><div class="brand">${logo(36)}<span>Kintwadi</span></div>
+  ${scene(['mar'], 'Dites-moi votre nom, je m\u2019occupe du reste.', { sm: true })}
+  <div><h1>Créer votre compte</h1><p class="muted" style="margin-top:6px">Votre numéro sert à recevoir vos gains par Mobile Money.</p></div>
+  <div class="field"><label class="lbl" for="suName">Nom complet</label><input class="input" id="suName" data-bind="su.name" value="${esc(ui.su.name)}" autocomplete="name" placeholder="Ex. Prisca Loemba"></div>
+  <div class="field"><label class="lbl" for="suPhone">Numéro de téléphone</label><div class="phone"><span>${CONFIG.country}</span><input id="suPhone" data-bind="su.phone" value="${esc(ui.su.phone)}" inputmode="tel" autocomplete="tel-national" placeholder="06 123 45 67"></div></div>
+  <button class="btn primary block" data-act="signup">Créer mon compte</button></section>`;
+}
+function nav() {
+  const it = [['home', 'Accueil', 'home'], ['activity', 'Activité', 'list'], ['profile', 'Profil', 'user']];
+  return `<nav class="nav" aria-label="Navigation principale">${it.map(([v, l, i]) => `<button class="${ui.view === v ? 'on' : ''}" data-act="nav" data-v="${v}" ${ui.view === v ? 'aria-current="page"' : ''}>${ic(i, 22)}${l}</button>`).join('')}</nav>`;
+}
+function topbar() {
+  return `<header class="top"><div class="brand">${logo(32)}<span>Kintwadi</span></div><button class="avatar" data-act="nav" data-v="profile" aria-label="Mon profil">${esc(ini(db.user.name))}</button></header>`;
+}
+function tcard(t) {
+  const ph = phase(t), n = nOf(t);
+  let line1, line2, pct;
+  if (ph === 'draft') { line1 = `En préparation · ${n} membre${n > 1 ? 's' : ''}`; line2 = `<span>${money(t.amount)} ${freqShort(t.freq)}</span><b>À démarrer</b>`; pct = 0; }
+  else if (ph === 'done') { line1 = 'Tontine terminée'; line2 = `<span>${money(t.amount)} ${freqShort(t.freq)}</span><b>${n} tours</b>`; pct = 100; }
+  else if (ph === 'pending') { line1 = `Débute le ${dLong(t.startAt)}`; line2 = `<span>${money(t.amount)} ${freqShort(t.freq)}</span><b data-cd="${t.startAt}">${cdShort(t.startAt - now())}</b>`; pct = 0; }
+  else { const b = benef(t); line1 = `Tour ${t.round + 1} sur ${n} · reçoit <b style="color:var(--ink)">${esc(b.name)}</b>`; line2 = `<span>${money(t.amount)} ${freqShort(t.freq)}</span><b data-cd="${rEnd(t, t.round)}">${cdShort(rEnd(t, t.round) - now())}</b>`; pct = Math.round(t.round / n * 100); }
+  return `<button class="card tcard" data-act="open" data-id="${t.id}"><div class="row between"><span class="tn">${esc(t.name)}</span>${ic('chev-r', 18)}</div><div class="small muted" style="margin:4px 0 12px">${line1}</div><div class="bar"><i style="width:${pct}%"></i></div><div class="meta">${line2}</div></button>`;
+}
+function vHome() {
+  const first = db.user.name.trim().split(/\s+/)[0];
+  const { due, next } = stats();
+  let body;
+  if (!db.tontines.length) {
+    body = `<div style="margin-top:8px">${scene(['ama', 'jo'], 'Pas encore de tontine. Lançons la première !', { props: ['phone', null] })}</div>
+    <div class="stack" style="margin-top:20px"><button class="btn primary block" data-act="new">${ic('plus')}Créer une tontine</button><button class="btn ghost block" data-act="demo-example">Voir un exemple</button></div>`;
+  } else {
+    body = `<div class="sum"><div><span>À régler</span><b>${money(due)}</b></div><div><span>Prochain gain</span><b>${next ? money(next.net) : 'Aucun'}</b>${next ? `<small>le ${dLong(next.at)}</small>` : ''}</div></div>
+    <div class="sec"><h2>Mes tontines</h2><button class="btn text" style="min-height:36px;padding:0" data-act="new">${ic('plus', 18)}Nouvelle</button></div>
+    ${db.tontines.map(tcard).join('')}`;
+  }
+  return `${topbar()}<h1>Bonjour, ${esc(first)}</h1><p class="muted" style="margin:4px 0 18px">Voici où en sont vos tontines.</p>${body}`;
+}
+function vActivity() {
+  const l = [...db.log].sort((a, b) => b.at - a.at);
+  const icon = { pay: 'wallet', payout: 'gift', info: 'info' };
+  return `<h1 style="margin-bottom:6px">Activité</h1><p class="muted" style="margin-bottom:14px">Les paiements et les versements de toutes vos tontines.</p>
+  ${l.length ? `<div class="card" style="padding:4px 16px">${l.map(e => `<div class="evt"><div class="ei">${ic(icon[e.type] || 'info', 18)}</div><div class="grow"><div style="font-weight:600">${esc(e.text)}</div><div class="small muted">${dHour(e.at)}</div></div></div>`).join('')}</div>` : scene(['jo'], 'Rien à signaler pour le moment.', { sm: true })}`;
+}
+function vProfile() {
+  const u = db.user;
+  return `<div class="row" style="margin-bottom:20px"><div class="avatar lg">${esc(ini(u.name))}</div><div><h2>${esc(u.name)}</h2><div class="muted">${fp(u.phone)}</div></div></div>
+  <div class="card"><h3 style="margin-bottom:6px">Comment ça marche</h3><ol class="how">
+   <li><span>Le créateur ouvre la tontine : cotisation, rythme, membres et ordre de passage.</span></li>
+   <li><span>Chaque membre cotise par Mobile Money avant la fin du tour.</span></li>
+   <li><span>Quand le compte à rebours se termine, le bénéficiaire reçoit la cagnotte.</span></li>
+   <li><span>On passe au tour suivant, jusqu\u2019à ce que tout le monde ait reçu.</span></li></ol></div>
+  <div class="card" style="margin-top:12px"><div class="note">${ic('info', 20)}<span>Kintwadi retient <b style="color:var(--ink)">3 %</b> du gain de chaque tour pour faire vivre l\u2019application. Les cotisations ne sont pas taxées.</span></div></div>
+  <div class="sec"><h3>Mode démonstration</h3></div>
+  <div class="card stack-s"><div class="kv"><span>Serveur</span><b>${LIVE ? 'Connecté' : 'Non branché'}</b></div><div class="kv"><span>Mobile Money</span><b>${LIVE ? 'Réel' : 'Simulé'}</b></div>
+   <p class="fine" style="margin:6px 0 10px">Tant que le serveur n\u2019est pas branché, les données restent sur cet appareil et les paiements sont simulés.</p>
+   <button class="btn ghost block" data-act="demo-advance">${ic('clock', 18)}Avancer jusqu\u2019à la fin du tour</button>
+   <button class="btn ghost block" data-act="demo-example">${ic('plus', 18)}Ajouter une tontine d\u2019exemple</button>
+   <button class="btn text warn-t block" data-act="demo-reset">Effacer toutes mes données</button></div>`;
+}
+
+/* ---- Création ---- */
+function vCreate() {
+  const c = ui.c, step = c.step;
+  const head = `<div class="bar-top"><button class="icon" data-act="c-back" aria-label="Retour">${ic('chev-l')}</button><div class="t"><h2>Nouvelle tontine</h2><div class="small muted">Étape ${step} sur 3</div></div></div><div class="steps"><i class="on"></i><i class="${step >= 2 ? 'on' : ''}"></i><i class="${step >= 3 ? 'on' : ''}"></i></div>`;
+  let body = '';
+  if (step === 1) {
+    const f = c.fq;
+    body = `<div class="stack" style="gap:18px">
+    <div class="field"><label class="lbl" for="cName">Nom de la tontine</label><input class="input" id="cName" data-bind="c.name" value="${esc(c.name)}" placeholder="Ex. Tontine des collègues" maxlength="40"></div>
+    <div class="field"><label class="lbl" for="cAmt">Cotisation par membre et par tour</label><div class="suffix"><input class="input" id="cAmt" data-bind="c.amount" value="${esc(c.amount)}" inputmode="numeric" placeholder="10 000"><b>FCFA</b></div>
+      <div class="chips">${[5000, 10000, 20000, 50000].map(v => `<button class="chip" data-act="amt" data-v="${v}">${nf.format(v).replace(/[\u202f\u00a0]/g, ' ')}</button>`).join('')}</div></div>
+    <div class="field"><span class="lbl">Un tour dure</span><div class="seg" role="group" aria-label="Durée d\u2019un tour">${[[7, 'Semaine'], [15, '15 jours'], [30, 'Mois'], ['x', 'Autre']].map(([v, l]) => `<button class="${f === v ? 'on' : ''}" data-act="freq" data-v="${v}" aria-pressed="${f === v}">${l}</button>`).join('')}</div>
+      ${f === 'x' ? `<div class="suffix" style="margin-top:6px"><input class="input" id="cCustom" data-bind="c.custom" value="${esc(c.custom)}" inputmode="numeric" placeholder="Nombre de jours" aria-label="Nombre de jours"><b>jours</b></div>` : ''}
+      <p class="fine">À la fin du tour, le bénéficiaire reçoit la cagnotte.</p></div></div>`;
+  } else if (step === 2) {
+    const all = [{ name: db.user.name + ' (vous)', phone: db.user.phone, me: true }, ...c.members];
+    body = `<div class="stack"><p class="muted">Ajoutez les personnes qui participent. Vous pourrez en ajouter d\u2019autres avant le démarrage.</p>
+    <div class="card" style="padding:4px 16px"><ul>${all.map((m, i) => `<li class="mrow"><div class="avatar">${esc(ini(m.name))}</div><div class="grow"><div class="mn">${esc(m.name)}</div><div class="small muted">${fp(m.phone)}</div></div>${m.me ? '' : `<button class="icon" data-act="rm-m" data-i="${i - 1}" aria-label="Retirer ${esc(m.name)}">${ic('x', 18)}</button>`}</li>`).join('')}</ul></div>
+    <div class="card stack-s"><h3>Ajouter un membre</h3>
+      <div class="field"><label class="lbl" for="mName">Nom</label><input class="input" id="mName" data-bind="c.mName" value="${esc(c.mName)}" placeholder="Nom du membre" autocomplete="off"></div>
+      <div class="field"><label class="lbl" for="mPhone">Téléphone</label><div class="phone"><span>${CONFIG.country}</span><input id="mPhone" data-bind="c.mPhone" value="${esc(c.mPhone)}" inputmode="tel" placeholder="06 123 45 67"></div></div>
+      <button class="btn ghost block" data-act="add-m">${ic('plus', 18)}Ajouter</button></div></div>`;
+  } else {
+    const n = c.members.length + 1, amt = parseAmount(c.amount), fq = c.fq === 'x' ? parseInt(c.custom, 10) : c.fq, pot = amt * n, fee = feeOf(pot), total = n * fq;
+    body = `<div class="stack"><div class="card"><h3 style="margin-bottom:6px">${esc(c.name)}</h3>
+    <div class="kv"><span>Cotisation</span><b>${money(amt)}</b></div><div class="kv"><span>Rythme</span><b>${freqLabel(fq)}</b></div><div class="kv"><span>Membres</span><b>${n}</b></div>
+    <div class="kv"><span>Nombre de tours</span><b>${n}</b></div><div class="kv"><span>Durée totale</span><b>${total} jours</b></div></div>
+    <div class="card"><h3 style="margin-bottom:6px">À chaque tour</h3><div class="kv"><span>Cagnotte</span><b>${money(pot)}</b></div><div class="kv"><span>Frais Kintwadi (3 %)</span><b>${money(fee)}</b></div><div class="kv tot"><span>Reçu par le bénéficiaire</span><b>${money(pot - fee)}</b></div></div>
+    <div class="note">${ic('lock', 18)}<span>Après le démarrage, l\u2019ordre de passage ne peut plus être modifié.</span></div></div>`;
+  }
+  const cta = step < 3 ? `<button class="btn primary block" data-act="c-next">Continuer</button>` : `<button class="btn primary block" data-act="c-create">Créer la tontine</button>`;
+  return `${head}${body}<div class="sticky">${cta}</div>`;
+}
+
+/* ---- Détail ---- */
+function memberRow(t, m) {
+  const p = paidMap(t)[m.id], me = m.id === db.user.id, ph = phase(t);
+  const st = p ? `<span class="st ok">${ic('check-circle', 16)}Payé le ${dShort(p.at)}</span>` : `<span class="st wait">${ic('clock', 16)}En attente</span>`;
+  let a = '';
+  if (!p && ph !== 'pending' && ph !== 'done') {
+    if (me) a = `<button class="btn primary sm" data-act="pay" data-id="${t.id}">Payer</button>`;
+    else if (isAdmin(t)) a = `<button class="btn ghost sm" data-act="rec" data-id="${t.id}" data-m="${m.id}">Marquer payé</button>`;
+  }
+  return `<li class="mrow"><div class="avatar">${esc(ini(m.name))}</div><div class="grow"><div class="mn">${esc(m.name)}${me ? ' <span class="you">(vous)</span>' : ''}</div>${st}</div>${a}</li>`;
+}
+function tabTour(t) {
+  const ph = phase(t), n = nOf(t);
+  if (ph === 'done') {
+    return `${scene(['ama', 'jo', 'nz'], 'Tout le monde a reçu son tour. Bravo !', { props: ['phone', null, 'cash'] })}
+    <div class="stack" style="margin-top:16px"><div class="card"><div class="kv"><span>Tours terminés</span><b>${n}</b></div><div class="kv"><span>Total versé</span><b>${money(t.payouts.reduce((s, p) => s + p.net, 0))}</b></div><div class="kv"><span>Frais Kintwadi</span><b>${money(t.payouts.reduce((s, p) => s + p.fee, 0))}</b></div></div>
+    ${isAdmin(t) ? `<button class="btn primary block" data-act="dup" data-id="${t.id}">Relancer avec les mêmes membres</button>` : ''}</div>`;
+  }
+  if (ph === 'pending') {
+    return `<div class="card hero"><div class="muted small">Prochaine étape</div><h3 style="margin-top:4px">La tontine démarre le ${dLong(t.startAt)}</h3>${boxes(t.startAt)}</div>
+    <div class="card" style="margin-top:12px"><div class="note">${ic('info', 18)}<span>Les cotisations du premier tour s\u2019ouvriront au démarrage. Consultez l\u2019ordre de passage dans l\u2019onglet suivant.</span></div></div>`;
+  }
+  const r = t.round, b = benef(t), end = rEnd(t, r), cnt = paidCount(t), g = cnt * t.amount, miss = n - cnt, meBen = b.id === db.user.id;
+  let endCard = '';
+  if (ph === 'ended') {
+    endCard = miss === 0
+      ? `<div class="card"><div class="row">${ic('check-circle', 22)}<div><b>Le tour est terminé</b><div class="small muted">Toutes les cotisations sont reçues. Le versement part automatiquement.</div></div></div></div>`
+      : `<div class="card stack-s"><div class="row">${ic('clock', 22)}<div><b>Le tour est terminé</b><div class="small muted">${miss} cotisation${miss > 1 ? 's' : ''} manque${miss > 1 ? 'nt' : ''}. Le versement automatique attend que tout le monde ait payé.</div></div></div>
+        ${isAdmin(t) ? `<button class="btn primary block" data-act="payout" data-id="${t.id}">Verser maintenant ${money(g - feeOf(g))}</button><button class="btn ghost block" data-act="remind" data-id="${t.id}">${ic('bell', 18)}Copier un message de rappel</button>` : ''}</div>`;
+  }
+  return `<div class="stack"><div class="card hero"><div class="muted small">Tour ${r + 1} sur ${n}</div>
+    <div class="benef"><div class="avatar lg">${esc(ini(b.name))}</div><div><div class="small muted">Bénéficiaire</div><h2>${esc(b.name)}${meBen ? ' (vous)' : ''}</h2></div></div>
+    <div class="amt">${money(netPot(t))}</div><div class="small muted">à recevoir, après 3 % de frais (${money(feeOf(fullPot(t)))})</div>
+    <div class="small muted" style="margin-top:14px">Fin du tour le ${dLong(end)}</div>${ph === 'ended' ? '' : boxes(end)}</div>
+  ${endCard}
+  <div class="card"><div class="row between"><h3>Cotisations</h3><span class="small muted">${cnt} sur ${n}</span></div><div class="bar" style="margin:12px 0 6px"><i style="width:${Math.round(cnt / n * 100)}%"></i></div><div class="small muted">${money(g)} collectés sur ${money(fullPot(t))}</div>
+    <ul style="margin-top:8px">${t.members.map(m => memberRow(t, m)).join('')}</ul></div></div>`;
+}
+function tabOrdre(t) {
+  const draft = t.status === 'draft', n = nOf(t);
+  const rows = t.order.map((id, i) => {
+    const m = mem(t, id), done = !draft && i < t.round, cur = !draft && t.status === 'active' && i === t.round;
+    const when = draft ? fp(m.phone) : `Tour ${i + 1} · ${dLong(t.startAt ? rEnd(t, i) : now())}`;
+    let right = '';
+    if (draft) right = `<div class="mini"><button class="icon" data-act="d-up" data-i="${i}" aria-label="Monter ${esc(m.name)}" ${i === 0 ? 'disabled' : ''}>${ic('up', 17)}</button><button class="icon" data-act="d-down" data-i="${i}" aria-label="Descendre ${esc(m.name)}" ${i === n - 1 ? 'disabled' : ''}>${ic('down', 17)}</button>${id !== t.adminId ? `<button class="icon" data-act="d-rm" data-i="${i}" aria-label="Retirer ${esc(m.name)}">${ic('x', 17)}</button>` : ''}</div>`;
+    else if (done) right = `<span class="st ok">${ic('check-circle', 16)}Reçu</span>`;
+    else if (cur) right = `<span class="st ok" style="font-weight:800">En cours</span>`;
+    return `<li class="orow ${done ? 'done' : ''} ${cur ? 'cur' : ''}"><div class="ord">${done ? ic('check', 16) : i + 1}</div><div class="grow"><div class="mn">${esc(m.name)}${id === db.user.id ? ' <span class="you">(vous)</span>' : ''}</div><div class="small muted">${when}</div></div>${right}</li>`;
+  }).join('');
+  let draftBits = '';
+  if (draft) {
+    const pot = fullPot(t), fee = feeOf(pot);
+    draftBits = `<button class="btn ghost block" data-act="d-shuffle">${ic('shuffle', 18)}Tirage au sort de l\u2019ordre</button>
+    <div class="card stack-s"><h3>Ajouter un membre</h3>
+      <div class="field"><label class="lbl" for="dmName">Nom</label><input class="input" id="dmName" data-bind="dm.name" value="${esc(ui.dm.name)}" placeholder="Nom du membre" autocomplete="off"></div>
+      <div class="field"><label class="lbl" for="dmPhone">Téléphone</label><div class="phone"><span>${CONFIG.country}</span><input id="dmPhone" data-bind="dm.phone" value="${esc(ui.dm.phone)}" inputmode="tel" placeholder="06 123 45 67"></div></div>
+      <button class="btn ghost block" data-act="d-add">${ic('plus', 18)}Ajouter</button></div>
+    <div class="card"><h3 style="margin-bottom:6px">Avec ${n} membres</h3><div class="kv"><span>Cagnotte par tour</span><b>${money(pot)}</b></div><div class="kv"><span>Frais Kintwadi (3 %)</span><b>${money(fee)}</b></div><div class="kv tot"><span>Reçu par le bénéficiaire</span><b>${money(pot - fee)}</b></div><div class="kv"><span>Durée totale</span><b>${n * t.freq} jours</b></div></div>
+    <div class="card stack-s"><label class="lbl" for="sd">Date de début</label><input class="input" id="sd" type="date" data-bind="sd" value="${esc(ui.sd)}" min="${new Date(now()).toISOString().slice(0, 10)}"><p class="fine">Laissez vide pour démarrer maintenant.</p></div>`;
+  }
+  return `<div class="stack"><div class="card" style="padding-top:4px;padding-bottom:4px"><ul>${rows}</ul></div>${draftBits}</div>`;
+}
+function tabHist(t) {
+  const l = db.log.filter(e => e.tid === t.id).sort((a, b) => b.at - a.at);
+  const icon = { pay: 'wallet', payout: 'gift', info: 'info' };
+  return l.length ? `<div class="card" style="padding:4px 16px">${l.map(e => `<div class="evt"><div class="ei">${ic(icon[e.type] || 'info', 18)}</div><div class="grow"><div style="font-weight:600">${esc(e.text)}</div><div class="small muted">${dHour(e.at)}</div></div></div>`).join('')}</div>` : `<p class="muted">Rien pour le moment. Les cotisations et les versements apparaîtront ici.</p>`;
+}
+function vTontine() {
+  const t = byId(ui.tid);
+  if (!t) { ui.view = 'home'; return vHome(); }
+  const draft = t.status === 'draft';
+  const tabs = draft ? '' : `<div class="seg" style="margin-bottom:16px" role="tablist">${[['tour', 'Tour'], ['ordre', 'Ordre'], ['hist', 'Historique']].map(([k, l]) => `<button role="tab" class="${ui.tab === k ? 'on' : ''}" data-act="tab" data-v="${k}" aria-selected="${ui.tab === k}">${l}</button>`).join('')}</div>`;
+  const content = draft ? tabOrdre(t) : ui.tab === 'ordre' ? tabOrdre(t) : ui.tab === 'hist' ? tabHist(t) : tabTour(t);
+  const start = draft ? `<div class="sticky"><button class="btn primary block" data-act="d-start" ${nOf(t) < 2 ? 'disabled' : ''}>Démarrer la tontine</button></div>` : '';
+  return `<div class="bar-top"><button class="icon" data-act="back" aria-label="Retour">${ic('chev-l')}</button><div class="t grow"><h2>${esc(t.name)}</h2><div class="small muted">${money(t.amount)} · ${freqLabel(t.freq)}</div></div>${draft && isAdmin(t) ? `<button class="icon" data-act="d-del" aria-label="Supprimer la tontine">${ic('trash', 19)}</button>` : ''}</div>
+  ${draft ? '<p class="muted" style="margin:-4px 0 14px">Réglez l\u2019ordre de passage et les membres, puis démarrez. L\u2019ordre sera verrouillé.</p>' : ''}${tabs}${content}${start}`;
+}
+
+/* ---- Feuilles (paiement, versement, confirmation) ---- */
+function opsHtml(cur) {
+  return `<div class="ops" role="radiogroup" aria-label="Opérateur">${Object.entries(OPS).map(([k, l]) => `<label class="op ${cur === k ? 'on' : ''}"><input type="radio" name="op" value="${k}" ${cur === k ? 'checked' : ''}>${l}</label>`).join('')}</div>`;
+}
+function shHead(title, locked) { return `<div class="sh-h"><h2>${title}</h2>${locked ? '' : `<button class="icon" data-act="sheet-close" aria-label="Fermer">${ic('x')}</button>`}</div>`; }
+function sheetBody(s) {
+  if (s.type === 'confirm') {
+    return `${shHead(esc(s.title))}<p class="muted">${esc(s.text)}</p><button class="btn primary block" data-act="confirm-go">${esc(s.label)}</button><button class="btn text block" data-act="sheet-close">Annuler</button>`;
+  }
+  const t = byId(s.tid);
+  if (s.type === 'pay') {
+    if (s.stage === 'wait') return `${shHead('Paiement en cours', true)}<div class="center"><div class="spin"></div><p style="font-weight:700">Demande envoyée au ${fp(s.phone)}</p><p class="muted small" style="margin-top:4px">Confirmez avec votre code secret ${OPS[s.op]}. Ne fermez pas cette page.</p></div>`;
+    if (s.stage === 'ok') return `${scene(['ama'], 'Cotisation reçue, merci !', { sm: true, props: ['phone'] })}<div class="center"><h2>Paiement confirmé</h2><p class="muted small" style="margin-top:4px">${money(t.amount)} · Référence ${esc(s.ref)}</p></div><button class="btn primary block" data-act="sheet-close">Terminé</button>`;
+    return `${shHead('Payer la cotisation')}<div><div class="sh-amt">${money(t.amount)}</div><div class="muted">${esc(t.name)} · Tour ${t.round + 1} sur ${nOf(t)}</div></div>
+    <div class="field"><span class="lbl">Opérateur</span>${opsHtml(s.op)}</div>
+    <div class="field"><label class="lbl" for="sPhone">Numéro Mobile Money</label><div class="phone"><span>${CONFIG.country}</span><input id="sPhone" data-bind="sheet.phone" value="${esc(s.phone)}" inputmode="tel"></div></div>
+    <button class="btn primary block" data-act="sheet-go">Payer ${money(t.amount)}</button><p class="fine center">Vous recevrez une demande de confirmation sur votre téléphone.</p>`;
+  }
+  if (s.type === 'payout') {
+    const b = benef(t) || mem(t, s.bid), g = s.g, fee = feeOf(g), net = g - fee, miss = nOf(t) - paidCount(t, s.round);
+    if (s.stage === 'wait') return `${shHead('Versement en cours', true)}<div class="center"><div class="spin"></div><p style="font-weight:700">Envoi de ${money(net)} à ${esc(s.bname)}</p><p class="muted small" style="margin-top:4px">Ne fermez pas cette page.</p></div>`;
+    if (s.stage === 'ok') return `${scene(['mar', 'jo'], `${s.bname.split(' ')[0]} a reçu sa cagnotte !`, { sm: true, props: ['cash', null] })}<div class="center"><h2>Versement effectué</h2><p class="muted small" style="margin-top:4px">${money(s.net)} · Référence ${esc(s.ref)}</p></div><button class="btn primary block" data-act="sheet-close">Terminé</button>`;
+    return `${shHead('Verser la cagnotte')}<div class="card" style="padding:4px 14px"><div class="kv"><span>Cagnotte collectée</span><b>${money(g)}</b></div><div class="kv"><span>Frais Kintwadi (3 %)</span><b>− ${money(fee)}</b></div><div class="kv tot"><span>Montant versé</span><b>${money(net)}</b></div></div>
+    ${miss ? `<div class="warnbox">${miss} membre${miss > 1 ? 's n\u2019ont' : ' n\u2019a'} pas cotisé. Le montant versé correspond à ce qui a été collecté.</div>` : ''}
+    <div class="field"><span class="lbl">Bénéficiaire : ${esc(b.name)}</span>${opsHtml(s.op)}</div>
+    <div class="field"><label class="lbl" for="sPhone">Numéro de réception</label><div class="phone"><span>${CONFIG.country}</span><input id="sPhone" data-bind="sheet.phone" value="${esc(s.phone)}" inputmode="tel"></div></div>
+    <button class="btn primary block" data-act="sheet-go">Verser ${money(net)}</button>`;
+  }
+  return '';
+}
+function renderSheet() {
+  const el = $('#sheet');
+  if (!ui.sheet) { el.className = ''; el.innerHTML = ''; return; }
+  el.className = 'ov';
+  el.innerHTML = `<div class="sh" role="dialog" aria-modal="true">${sheetBody(ui.sheet)}</div>`;
+}
+
+/* ============ Rendu ============ */
+function render() {
+  if (!db) return;
+  const v = ui.view;
+  const html = v === 'intro' ? vIntro() : v === 'signup' ? vSignup() : v === 'home' ? vHome() : v === 'activity' ? vActivity() : v === 'profile' ? vProfile() : v === 'create' ? vCreate() : vTontine();
+  const withNav = ['home', 'activity', 'profile'].includes(ui.view);
+  $('#app').innerHTML = `<main class="screen">${html}</main>${withNav ? nav() : ''}`;
+  renderSheet();
+}
+function go(v, extra = {}) { Object.assign(ui, { view: v }, extra); render(); window.scrollTo(0, 0); }
+let toastT;
+function toast(m) { const el = $('#toast'); el.textContent = m; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600); }
+
+/* ============ Actions ============ */
+function newCreate() { ui.c = { step: 1, name: '', amount: '', fq: 15, custom: '', members: [], mName: '', mPhone: '' }; }
+function createTontine() {
+  const c = ui.c, me = { id: db.user.id, name: db.user.name, phone: db.user.phone };
+  const members = [me, ...c.members.map(m => ({ id: uid(), name: m.name, phone: m.phone }))];
+  const t = { id: uid(), adminId: db.user.id, name: c.name.trim(), amount: parseAmount(c.amount), freq: c.fq === 'x' ? parseInt(c.custom, 10) : c.fq, createdAt: now(), status: 'draft', startAt: null, members, order: members.map(m => m.id), round: 0, payments: {}, payouts: [] };
+  db.tontines.unshift(t);
+  addLog(t.id, `Tontine « ${t.name} » créée`, 'info');
+  save(); ui.sd = ''; ui.c = null;
+  go('tontine', { tid: t.id, tab: 'ordre' });
+}
+function startTontine(t) {
+  let at = now();
+  if (ui.sd) { const [y, m, d] = ui.sd.split('-').map(Number); const ts = new Date(y, m - 1, d, 8, 0, 0).getTime(); if (ts > at) at = ts; }
+  t.startAt = at; t.status = 'active'; t.round = 0;
+  addLog(t.id, `Tontine « ${t.name} » démarrée`, 'info');
+  save(); ui.sd = ''; ui.tab = 'tour'; render(); window.scrollTo(0, 0);
+}
+function validMember(name, phone) {
+  if (!name.trim()) { toast('Entrez le nom du membre'); return false; }
+  if (digits(phone).length < 8) { toast('Numéro de téléphone incomplet'); return false; }
+  return true;
+}
+function openConfirm(o) { ui.sheet = { type: 'confirm', ...o }; renderSheet(); }
+async function sheetGo() {
+  const s = ui.sheet, t = byId(s.tid);
+  if (digits(s.phone).length < 8) { toast('Numéro de téléphone incomplet'); return; }
+  if (s.type === 'pay') {
+    s.stage = 'wait'; renderSheet();
+    const ref = refCode();
+    const res = await Payments.collect({ amount: t.amount, phone: s.phone, operator: s.op, ref });
+    if (ui.sheet !== s) return;
+    if (!res.ok) { s.stage = 'form'; renderSheet(); toast('Le paiement a échoué. Réessayez.'); return; }
+    recordPayment(t, db.user.id, { op: s.op, phone: digits(s.phone), ref: res.ref, mode: 'momo' });
+    s.stage = 'ok'; s.ref = res.ref; renderSheet(); render();
+  } else if (s.type === 'payout') {
+    s.stage = 'wait'; renderSheet();
+    const res = await payout(t, { op: s.op, phone: digits(s.phone) });
+    if (ui.sheet !== s) return;
+    if (!res) { ui.sheet = null; renderSheet(); render(); return; }
+    s.stage = 'ok'; s.net = res.net; s.ref = res.ref; renderSheet(); render();
+  }
+}
+function demoExample() {
+  const u = db.user, T = Date.now() + db.offset;
+  const mk = (n, p) => ({ id: uid(), name: n, phone: p });
+  const ms = [mk('Mireille Kimbembe', '061234567'), mk('Patrick Mavoungou', '052345678'), { id: u.id, name: u.name, phone: u.phone }, mk('Sandrine Bouanga', '064567890'), mk('Jean-Paul Nzaba', '055678901'), mk('Prisca Loemba', '066789012')];
+  const t = { id: uid(), adminId: u.id, name: 'Tontine du quartier (exemple)', amount: 20000, freq: 15, createdAt: T - 17 * DAY, status: 'active', startAt: T - 17 * DAY, members: ms, order: ms.map(m => m.id), round: 1, payments: {}, payouts: [] };
+  t.payments[0] = {}; ms.forEach((m, i) => { t.payments[0][m.id] = { at: T - (16 + (i % 2)) * DAY, op: 'mtn', mode: 'momo', ref: refCode() }; });
+  const g = 20000 * 6, fee = feeOf(g);
+  t.payouts.push({ round: 0, memberId: ms[0].id, gross: g, fee, net: g - fee, at: T - 15 * DAY, ref: refCode(), missing: 0, auto: true });
+  t.payments[1] = {}; [0, 1, 3].forEach((i, k) => { t.payments[1][ms[i].id] = { at: T - (2 - k * .6) * DAY, op: 'airtel', mode: 'momo', ref: refCode() }; });
+  db.tontines.unshift(t);
+  addLog(t.id, `Tontine « ${t.name} » démarrée`, 'info', T - 17 * DAY);
+  ms.forEach((m, i) => addLog(t.id, `${m.name} a cotisé ${money(20000)} (tour 1) · ${t.name}`, 'pay', T - (16 + (i % 2)) * DAY));
+  addLog(t.id, `${ms[0].name} a reçu ${money(g - fee)} (tour 1) · ${t.name}`, 'payout', T - 15 * DAY);
+  [0, 1, 3].forEach((i, k) => addLog(t.id, `${ms[i].name} a cotisé ${money(20000)} (tour 2) · ${t.name}`, 'pay', T - (2 - k * .6) * DAY));
+  save(); toast('Exemple ajouté'); go('tontine', { tid: t.id, tab: 'tour' });
+}
+function advance() {
+  let target = null;
+  for (const t of db.tontines) { if (t.status !== 'active') continue; const at = now() < t.startAt ? t.startAt : rEnd(t, t.round); if (target === null || at < target) target = at; }
+  if (target === null) { toast('Aucune tontine démarrée'); return; }
+  db.offset += Math.max(0, target - now()) + 1000; save(); toast('Temps avancé jusqu\u2019à la fin du tour'); render();
+}
+function act(a, d, el) {
+  switch (a) {
+    case 'intro-next': if (ui.slide < SLIDES.length - 1) { ui.slide++; render(); } else { db.intro = true; save(); go('signup'); } break;
+    case 'intro-skip': db.intro = true; save(); go('signup'); break;
+    case 'signup': {
+      const n = ui.su.name.trim(), p = digits(ui.su.phone);
+      if (n.length < 2) { toast('Entrez votre nom'); return; }
+      if (p.length < 8) { toast('Numéro de téléphone incomplet'); return; }
+      db.user = { id: uid(), name: n, phone: p }; save(); go('home'); break;
+    }
+    case 'nav': go(d.v); break;
+    case 'new': newCreate(); go('create'); break;
+    case 'open': { const t = byId(d.id); ui.sd = ''; go('tontine', { tid: d.id, tab: t.status === 'draft' ? 'ordre' : 'tour' }); break; }
+    case 'back': go('home'); break;
+    case 'tab': ui.tab = d.v; render(); break;
+    case 'amt': ui.c.amount = nf.format(+d.v).replace(/[\u202f\u00a0]/g, ' '); render(); break;
+    case 'freq': ui.c.fq = d.v === 'x' ? 'x' : +d.v; render(); break;
+    case 'add-m': {
+      const c = ui.c; if (!validMember(c.mName, c.mPhone)) return;
+      c.members.push({ name: c.mName.trim(), phone: digits(c.mPhone) }); c.mName = ''; c.mPhone = ''; render();
+      const i = $('#mName'); if (i) i.focus(); break;
+    }
+    case 'rm-m': ui.c.members.splice(+d.i, 1); render(); break;
+    case 'c-back': if (ui.c.step > 1) { ui.c.step--; render(); window.scrollTo(0, 0); } else go('home'); break;
+    case 'c-next': {
+      const c = ui.c;
+      if (c.step === 1) {
+        if (c.name.trim().length < 2) { toast('Donnez un nom à la tontine'); return; }
+        if (parseAmount(c.amount) < 500) { toast('Entrez une cotisation d\u2019au moins 500 FCFA'); return; }
+        if (c.fq === 'x') { const v = parseInt(c.custom, 10); if (!(v >= 1 && v <= 365)) { toast('Entrez un nombre de jours entre 1 et 365'); return; } }
+      }
+      if (c.step === 2 && c.members.length < 1) { toast('Ajoutez au moins un autre membre'); return; }
+      c.step++; render(); window.scrollTo(0, 0); break;
+    }
+    case 'c-create': createTontine(); break;
+    case 'd-add': { const t = byId(ui.tid); if (!validMember(ui.dm.name, ui.dm.phone)) return; const m = { id: uid(), name: ui.dm.name.trim(), phone: digits(ui.dm.phone) }; t.members.push(m); t.order.push(m.id); ui.dm = { name: '', phone: '' }; save(); render(); break; }
+    case 'd-rm': { const t = byId(ui.tid), id = t.order[+d.i]; t.order.splice(+d.i, 1); t.members = t.members.filter(m => m.id !== id); save(); render(); break; }
+    case 'd-up': case 'd-down': { const t = byId(ui.tid), i = +d.i, j = a === 'd-up' ? i - 1 : i + 1; if (j < 0 || j >= t.order.length) return; [t.order[i], t.order[j]] = [t.order[j], t.order[i]]; save(); render(); break; }
+    case 'd-shuffle': { const t = byId(ui.tid), o = t.order; for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } save(); render(); toast('Ordre tiré au sort'); break; }
+    case 'd-start': { const t = byId(ui.tid); openConfirm({ title: 'Démarrer la tontine ?', text: `${nOf(t)} membres, ${nOf(t)} tours. L\u2019ordre de passage sera verrouillé.`, label: 'Démarrer', run: () => startTontine(t) }); break; }
+    case 'd-del': { const t = byId(ui.tid); openConfirm({ title: 'Supprimer la tontine ?', text: `« ${t.name} » sera supprimée définitivement.`, label: 'Supprimer', run: () => { db.tontines = db.tontines.filter(x => x.id !== t.id); save(); go('home'); } }); break; }
+    case 'pay': { const t = byId(d.id); ui.sheet = { type: 'pay', tid: t.id, stage: 'form', op: 'mtn', phone: db.user.phone }; renderSheet(); break; }
+    case 'rec': { const t = byId(d.id), m = mem(t, d.m); openConfirm({ title: 'Enregistrer le paiement ?', text: `${m.name} a remis ${money(t.amount)} en dehors de l\u2019application (espèces ou autre moyen).`, label: 'Enregistrer', run: () => { recordPayment(t, m.id, { mode: 'manuel', by: db.user.id }); toast('Paiement enregistré'); render(); } }); break; }
+    case 'payout': { const t = byId(d.id), b = benef(t); ui.sheet = { type: 'payout', tid: t.id, stage: 'form', op: 'mtn', phone: b.phone, g: paidCount(t) * t.amount, round: t.round, bid: b.id, bname: b.name }; renderSheet(); break; }
+    case 'remind': {
+      const t = byId(d.id), late = t.members.filter(m => !paidMap(t)[m.id]).map(m => m.name).join(', ');
+      const msg = `Rappel Kintwadi : la cotisation de ${money(t.amount)} pour « ${t.name} » (tour ${t.round + 1}) est en attente. Merci de régler dès que possible. Membres concernés : ${late}.`;
+      try { navigator.clipboard.writeText(msg).then(() => toast('Message copié')).catch(() => toast('Copie impossible')); } catch (e) { toast('Copie impossible'); } break;
+    }
+    case 'sheet-close': ui.sheet = null; renderSheet(); break;
+    case 'sheet-go': sheetGo(); break;
+    case 'confirm-go': { const run = ui.sheet.run; ui.sheet = null; renderSheet(); run(); break; }
+    case 'dup': {
+      const o = byId(d.id), ms = o.members.map(m => ({ ...m })), t = { id: uid(), adminId: o.adminId, name: o.name.replace(/ \(suite\)$/, '') + ' (suite)', amount: o.amount, freq: o.freq, createdAt: now(), status: 'draft', startAt: null, members: ms, order: ms.map(m => m.id), round: 0, payments: {}, payouts: [] };
+      db.tontines.unshift(t); addLog(t.id, `Tontine « ${t.name} » créée`, 'info'); save(); go('tontine', { tid: t.id, tab: 'ordre' }); break;
+    }
+    case 'demo-example': demoExample(); break;
+    case 'demo-advance': advance(); break;
+    case 'demo-reset': openConfirm({ title: 'Effacer toutes les données ?', text: 'Votre compte et vos tontines enregistrées sur cet appareil seront supprimés.', label: 'Tout effacer', run: () => { db = fresh(); save(); Object.assign(ui, { slide: 0, su: { name: '', phone: '' } }); go('intro'); } }); break;
+  }
+}
+
+/* ============ Événements ============ */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (b && !b.disabled) { act(b.dataset.act, b.dataset, b); return; }
+  if (e.target.id === 'sheet' && ui.sheet && ui.sheet.stage !== 'wait') { ui.sheet = null; renderSheet(); }
+});
+function bind(e) {
+  const k = e.target.dataset && e.target.dataset.bind; if (!k) return;
+  const [o, p] = k.split('.');
+  if (p === undefined) { ui[o] = e.target.value; return; }
+  if (ui[o]) ui[o][p] = e.target.value;
+}
+document.addEventListener('input', bind);
+document.addEventListener('change', e => {
+  if (e.target.name === 'op' && ui.sheet) { ui.sheet.op = e.target.value; renderSheet(); return; }
+  bind(e);
+});
+
+/* ============ Démarrage ============ */
+function start(d) {
+  db = loadLocal() || (d && d.db) || fresh();
+  if (!db.log) db.log = [];
+  ui.view = db.user ? 'home' : db.intro ? 'signup' : 'intro';
+  render();
+  tick();
+  setInterval(tick, 1000);
+  try { window.claude && window.claude.hot && window.claude.hot.snapshot(() => ({ db })); } catch (e) {}
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.ready) hot.ready(start); else start({});
+})();
+</script>
+</body>
+</html>
